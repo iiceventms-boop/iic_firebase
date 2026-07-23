@@ -1,0 +1,115 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Helper Functions ──────────────────────────────────────────────────────
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function getUserRole() {
+      return request.auth.token.role;
+    }
+
+    function isStudent() {
+      return isAuthenticated() && getUserRole() == 'student';
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (getUserRole() == 'admin' || getUserRole() == 'super_admin');
+    }
+
+    function isSuperAdmin() {
+      return isAuthenticated() && getUserRole() == 'super_admin';
+    }
+
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    function isOwnerOrAdmin(uid) {
+      return isOwner(uid) || isAdmin();
+    }
+
+    // ── Cloud Function Service Account ────────────────────────────────────────
+    // Functions use the default service account — all writes from functions
+    // bypass these rules via the Admin SDK (which does not use these rules).
+
+    // ── /users/{userId} ───────────────────────────────────────────────────────
+    match /users/{userId} {
+      // Users can read their own document; admins can read all
+      allow read: if isOwnerOrAdmin(userId);
+      // Writes only via Cloud Functions (Admin SDK bypasses rules)
+      allow write: if false;
+    }
+
+    // ── /events/{eventId} ─────────────────────────────────────────────────────
+    match /events/{eventId} {
+      // Any authenticated user can read events (public portal)
+      allow read: if isAuthenticated();
+      // Writes only via Cloud Functions
+      allow write: if false;
+
+      // /events/{eventId}/formFields/{fieldId}
+      match /formFields/{fieldId} {
+        allow read: if isAuthenticated();
+        allow write: if false;
+      }
+    }
+
+    // ── /registrations/{registrationId} ───────────────────────────────────────
+    match /registrations/{registrationId} {
+      // User can read their own registration; admins can read all
+      allow read: if isAuthenticated() && (
+        resource.data.userId == request.auth.uid || isAdmin()
+      );
+      allow write: if false;
+    }
+
+    // ── /teams/{teamId} ───────────────────────────────────────────────────────
+    match /teams/{teamId} {
+      allow read: if isAuthenticated() && (
+        request.auth.uid in resource.data.memberIds || isAdmin()
+      );
+      allow write: if false;
+    }
+
+    // ── /attendance/{attendanceId} ────────────────────────────────────────────
+    match /attendance/{attendanceId} {
+      allow read: if isAuthenticated() && (
+        resource.data.userId == request.auth.uid || isAdmin()
+      );
+      allow write: if false;
+    }
+
+    // ── /certificates/{certificateId} ─────────────────────────────────────────
+    match /certificates/{certificateId} {
+      // Student can read their own cert; admins can read all; public verify endpoint
+      // uses Admin SDK so bypasses rules
+      allow read: if isAuthenticated() && (
+        resource.data.userId == request.auth.uid || isAdmin()
+      );
+      allow write: if false;
+    }
+
+    // ── /certificateTemplates/{eventId} ───────────────────────────────────────
+    match /certificateTemplates/{eventId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // ── /emailQueue/{queueId} ─────────────────────────────────────────────────
+    match /emailQueue/{queueId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // ── /auditLogs/{logId} ────────────────────────────────────────────────────
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+  }
+}

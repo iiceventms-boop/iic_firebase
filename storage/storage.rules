@@ -1,0 +1,82 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function getUserRole() {
+      return request.auth.token.role;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (getUserRole() == 'admin' || getUserRole() == 'super_admin');
+    }
+
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    function isImage() {
+      return request.resource.contentType.matches('image/.*');
+    }
+
+    function isPdf() {
+      return request.resource.contentType == 'application/pdf';
+    }
+
+    function isValidPosterFile() {
+      return isImage() && request.resource.size <= 5 * 1024 * 1024; // 5 MB
+    }
+
+    function isValidTemplateFile() {
+      return isImage() && request.resource.size <= 10 * 1024 * 1024; // 10 MB
+    }
+
+    // ── Event Posters ─────────────────────────────────────────────────────────
+    // Path: /posters/{eventId}/{filename}
+    match /posters/{eventId}/{filename} {
+      // Any authenticated user can view posters (public portal)
+      allow read: if isAuthenticated();
+      // Only Cloud Functions (Admin SDK) can write posters — block direct client writes
+      allow write: if false;
+    }
+
+    // ── Certificate PDFs ──────────────────────────────────────────────────────
+    // Path: /certificates/{eventId}/{filename}
+    match /certificates/{eventId}/{filename} {
+      // Students can read their own certificate; admins can read all
+      // Cloud Functions set custom metadata uid on upload for student check
+      allow read: if isAdmin() ||
+        (isAuthenticated() && resource.metadata.userId == request.auth.uid);
+      allow write: if false;
+    }
+
+    // ── Certificate Templates ─────────────────────────────────────────────────
+    // Path: /certificate-templates/{eventId}/{filename}
+    match /certificate-templates/{eventId}/{filename} {
+      allow read: if isAdmin();
+      // Admins can upload templates directly (no sensitive data, just images)
+      allow write: if isAdmin() && isValidTemplateFile();
+    }
+
+    // ── Profile Pictures ──────────────────────────────────────────────────────
+    // Path: /profile-pictures/{uid}/{filename}
+    match /profile-pictures/{uid}/{filename} {
+      allow read: if isAuthenticated();
+      allow write: if isOwner(uid) && isImage() &&
+        request.resource.size <= 2 * 1024 * 1024; // 2 MB
+    }
+
+    // ── Attendance Exports (temporary) ────────────────────────────────────────
+    // Path: /exports/{adminId}/{filename}
+    match /exports/{adminId}/{filename} {
+      allow read: if isAdmin() && isOwner(adminId);
+      allow write: if false;
+    }
+  }
+}
