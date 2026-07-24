@@ -119,6 +119,7 @@ export const createEvent = onCall(
       toTime: data.toTime || null,
       venue: data.venue.trim(),
       category: data.category,
+      eventType: data.eventType || "EXTERNAL",
       eventMode: data.eventMode,
       minTeamSize: data.eventMode === "TEAM" ? (data.minTeamSize || null) : null,
       maxTeamSize: data.eventMode === "TEAM" ? (data.maxTeamSize || null) : null,
@@ -191,6 +192,7 @@ export const updateEvent = onCall(
     if (updates.fromTime !== undefined) updatePayload.fromTime = updates.fromTime;
     if (updates.toTime !== undefined) updatePayload.toTime = updates.toTime || null;
     if (updates.category !== undefined) updatePayload.category = updates.category;
+    if (updates.eventType !== undefined) updatePayload.eventType = updates.eventType;
     if (updates.eventMode !== undefined) updatePayload.eventMode = updates.eventMode;
     if (updates.minTeamSize !== undefined) updatePayload.minTeamSize = updates.minTeamSize;
     if (updates.maxTeamSize !== undefined) updatePayload.maxTeamSize = updates.maxTeamSize;
@@ -342,24 +344,29 @@ export const getStats = onCall(
       throw new HttpsError("permission-denied", "Admin access required.");
     }
 
-    const [eventsSnap, regsSnap, certsSnap, upcomingSnap] = await Promise.all([
-      db.collection("events").where("deletedAt", "==", null).count().get(),
-      db.collection("registrations").where("status", "==", "ACTIVE").count().get(),
-      db.collection("certificates").where("generatedStatus", "==", "YES").count().get(),
-      db
-        .collection("events")
-        .where("deletedAt", "==", null)
-        .where("status", "==", "UPCOMING")
-        .count()
-        .get(),
-    ]);
+    try {
+      const [eventsSnap, regsSnap, certsSnap, upcomingSnap] = await Promise.all([
+        db.collection("events").where("deletedAt", "==", null).count().get(),
+        db.collection("registrations").where("status", "==", "ACTIVE").count().get(),
+        db.collection("certificates").where("generatedStatus", "==", "YES").count().get(),
+        db
+          .collection("events")
+          .where("deletedAt", "==", null)
+          .where("status", "==", "UPCOMING")
+          .count()
+          .get(),
+      ]);
 
-    return {
-      success: true,
-      totalEvents: eventsSnap.data().count,
-      totalRegistrations: regsSnap.data().count,
-      certificatesGenerated: certsSnap.data().count,
-      upcomingEvents: upcomingSnap.data().count,
-    };
+      return {
+        success: true,
+        totalEvents: eventsSnap.data().count,
+        totalRegistrations: regsSnap.data().count,
+        certificatesGenerated: certsSnap.data().count,
+        upcomingEvents: upcomingSnap.data().count,
+      };
+    } catch (err: any) {
+      console.error("[getStats] Error:", err);
+      throw new HttpsError("internal", err.message || "Failed to get stats");
+    }
   }
 );

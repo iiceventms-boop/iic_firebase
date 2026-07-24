@@ -64,6 +64,17 @@ export const registerForEvent = onCall(
       );
     }
 
+    // ── Check INTERNAL event type email restriction ───────────────────────────
+    if (event.eventType === "INTERNAL") {
+      const userEmail = request.auth.token.email || "";
+      if (!userEmail.toLowerCase().endsWith("@vitstudent.ac.in")) {
+        throw new HttpsError(
+          "permission-denied",
+          "Internal events are restricted to VIT students (@vitstudent.ac.in)."
+        );
+      }
+    }
+
     // ── Check duplicate registration ──────────────────────────────────────────
     const dupSnap = await db
       .collection("registrations")
@@ -167,6 +178,19 @@ export const registerTeam = onCall(
         "invalid-argument",
         `Team size must be between ${minSize} and ${maxSize} members.`
       );
+    }
+
+    // ── Check INTERNAL event type email restriction ───────────────────────────
+    if (event.eventType === "INTERNAL") {
+      const allInternal = members.every(
+        (m) => m.email && m.email.toLowerCase().endsWith("@vitstudent.ac.in")
+      );
+      if (!allInternal) {
+        throw new HttpsError(
+          "permission-denied",
+          "Internal events are restricted to VIT students. All team members must use @vitstudent.ac.in emails."
+        );
+      }
     }
 
     // ── Check deadline ────────────────────────────────────────────────────────

@@ -27,6 +27,7 @@ export type EventCategory =
   | "Expo";
 
 export type EventStatus = "UPCOMING" | "COMPLETED" | "ARCHIVED";
+export type EventType = "INTERNAL" | "EXTERNAL" | "BOTH";
 export type EventMode = "INDIVIDUAL" | "TEAM";
 export type FeeType = "FREE" | "PAID";
 
@@ -46,6 +47,7 @@ export interface EventDoc {
   toTime: string | null;
   venue: string;
   category: EventCategory;
+  eventType: EventType;
   eventMode: EventMode;
   minTeamSize: number | null;
   maxTeamSize: number | null;
@@ -220,6 +222,7 @@ export interface CreateEventRequest {
   toTime: string | null;
   venue: string;
   category: EventCategory;
+  eventType: EventType;
   eventMode: EventMode;
   minTeamSize?: number | null;
   maxTeamSize?: number | null;

@@ -481,7 +481,7 @@ async function buildCertificatePdf(opts: PdfBuildOptions): Promise<Uint8Array> {
 
     ctx.font = `${pc.fontSize || 24}px "${pc.fontFamily || "Poppins"}"`;
     ctx.fillStyle = pc.fontColor || "#000000";
-    ctx.textAlign = (pc.alignment as CanvasTextAlign) || "center";
+    ctx.textAlign = (pc.alignment as any) || "center";
     ctx.fillText(text, pc.x, pc.y);
   }
 
