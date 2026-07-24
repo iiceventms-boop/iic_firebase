@@ -1,0 +1,11 @@
+/* globals.css — Next.js-specific overrides */
+
+/* Next.js Image optimization override */
+img {
+  max-width: 100%;
+}
+
+/* Preserve existing scroll behavior */
+html {
+  scroll-behavior: smooth;
+}
